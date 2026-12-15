@@ -7,7 +7,7 @@ It reports:
 - `execve` and `execveat`, with the program path
 - `ptrace`
 - `openat` for a few sensitive paths, like `/etc/shadow`
-- `connect` for network connections
+- `connect`, with destination IP and port
 - `mount`, `init_module`, and `finit_module`
 - `bpf`, when a process uses eBPF
 

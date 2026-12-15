@@ -10,6 +10,9 @@ struct guard_event {
     long syscall_nr;
     char comm[16];
     char path[128];
+    unsigned short family;
+    unsigned short port;
+    unsigned char addr[16];
 };
 
 #endif

@@ -5,7 +5,7 @@ Checked on 15 December 2026.
 - The eBPF program compiled with clang.
 - The C loader compiled with gcc.
 - `make test` passed.
-- The self-test found 198 embedded BPF instructions.
+- The self-test found 234 embedded BPF instructions.
 
 Not checked yet:
 

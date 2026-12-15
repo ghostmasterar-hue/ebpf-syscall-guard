@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/bpf.h>
@@ -70,6 +71,13 @@ static void print_event(const struct guard_event *e)
     print_json_string(e->comm, sizeof(e->comm));
     printf(",\"path\":");
     print_json_string(e->path, sizeof(e->path));
+    if (e->syscall_nr == SYS_CONNECT) {
+        char ip[INET6_ADDRSTRLEN] = "";
+        if (e->family == AF_INET || e->family == AF_INET6)
+            inet_ntop(e->family, e->addr, ip, sizeof(ip));
+        printf(",\"family\":%u,\"ip\":\"%s\",\"port\":%u",
+               e->family, ip, e->port);
+    }
     printf("}\n");
     fflush(stdout);
 }
@@ -84,6 +92,11 @@ static int self_test(void)
         !guard_is_sensitive_path("/root/.ssh/id_ed25519") ||
         guard_is_sensitive_path("/etc/passwd") ||
         guard_is_sensitive_path("/tmp/shadow"))
+        return 1;
+    char ip[INET6_ADDRSTRLEN];
+    unsigned char addr4[4] = {127, 0, 0, 1};
+    if (!inet_ntop(AF_INET, addr4, ip, sizeof(ip)) ||
+        strcmp(ip, "127.0.0.1"))
         return 1;
     if (sizeof(guard_bpf_insns) % 8 != 0 || sizeof(guard_bpf_insns) == 0)
         return 1;

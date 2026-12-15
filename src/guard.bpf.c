@@ -30,6 +30,8 @@ static unsigned long long (*bpf_get_current_uid_gid)(void) = (void *)15;
 static long (*bpf_get_current_comm)(void *buf, unsigned int size) = (void *)16;
 static long (*bpf_probe_read_user_str)(void *dst, unsigned int size,
                                        const void *src) = (void *)114;
+static long (*bpf_probe_read_user)(void *dst, unsigned int size,
+                                   const void *src) = (void *)112;
 
 SEC("tracepoint/raw_syscalls/sys_enter")
 int guard_sys_enter(struct sys_enter_ctx *ctx)
@@ -61,6 +63,20 @@ int guard_sys_enter(struct sys_enter_ctx *ctx)
 
     if (path)
         bpf_probe_read_user_str(e->path, sizeof(e->path), path);
+
+    if (nr == SYS_CONNECT) {
+        const char *sa = (const char *)ctx->args[1];
+        unsigned short family = 0;
+        unsigned short port_be = 0;
+        bpf_probe_read_user(&family, sizeof(family), sa);
+        bpf_probe_read_user(&port_be, sizeof(port_be), sa + 2);
+        e->family = family;
+        e->port = (port_be >> 8) | (port_be << 8);
+        if (family == 2) /* AF_INET */
+            bpf_probe_read_user(e->addr, 4, sa + 4);
+        else if (family == 10) /* AF_INET6 */
+            bpf_probe_read_user(e->addr, 16, sa + 8);
+    }
 
     if (nr == SYS_OPENAT && !guard_is_sensitive_path(e->path)) {
         bpf_ringbuf_discard(e, 0);
