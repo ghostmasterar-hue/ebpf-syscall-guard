@@ -226,15 +226,40 @@ int main(int argc, char **argv)
     pe.config = tp_id;
     pe.sample_period = 1;
     pe.wakeup_events = 1;
-    int perf_fd = syscall(SYS_perf_event_open, &pe, -1, 0, -1,
-                          PERF_FLAG_FD_CLOEXEC);
-    if (perf_fd < 0) {
-        perror("perf_event_open (need CAP_PERFMON or root)");
+
+    /* A perf tracepoint is per-CPU, so attach once on every online CPU. */
+    long cpu_count = sysconf(_SC_NPROCESSORS_CONF);
+    if (cpu_count < 1)
+        cpu_count = 1;
+    int *perf_fds = calloc((size_t)cpu_count, sizeof(*perf_fds));
+    if (!perf_fds) {
+        perror("calloc perf fds");
         return 1;
     }
-    if (ioctl(perf_fd, PERF_EVENT_IOC_SET_BPF, prog_fd) < 0 ||
-        ioctl(perf_fd, PERF_EVENT_IOC_ENABLE, 0) < 0) {
-        perror("attach BPF program");
+    for (long cpu = 0; cpu < cpu_count; cpu++)
+        perf_fds[cpu] = -1;
+    long attached = 0;
+    for (long cpu = 0; cpu < cpu_count; cpu++) {
+        perf_fds[cpu] = syscall(SYS_perf_event_open, &pe, -1, cpu, -1,
+                                PERF_FLAG_FD_CLOEXEC);
+        if (perf_fds[cpu] < 0 && errno == ENODEV)
+            continue; /* CPU is offline or not present. */
+        if (perf_fds[cpu] < 0 ||
+            ioctl(perf_fds[cpu], PERF_EVENT_IOC_SET_BPF, prog_fd) < 0 ||
+            ioctl(perf_fds[cpu], PERF_EVENT_IOC_ENABLE, 0) < 0) {
+            fprintf(stderr, "attach BPF program on CPU %ld: %s\n",
+                    cpu, strerror(errno));
+            for (long i = 0; i < cpu_count; i++)
+                if (perf_fds[i] >= 0)
+                    close(perf_fds[i]);
+            free(perf_fds);
+            return 1;
+        }
+        attached++;
+    }
+    if (attached == 0) {
+        fprintf(stderr, "no online CPU found\n");
+        free(perf_fds);
         return 1;
     }
 
@@ -300,9 +325,14 @@ int main(int argc, char **argv)
         *consumer = pos;
     }
 
-    ioctl(perf_fd, PERF_EVENT_IOC_DISABLE, 0);
+    for (long cpu = 0; cpu < cpu_count; cpu++) {
+        if (perf_fds[cpu] < 0)
+            continue;
+        ioctl(perf_fds[cpu], PERF_EVENT_IOC_DISABLE, 0);
+        close(perf_fds[cpu]);
+    }
+    free(perf_fds);
     munmap(ring, map_size);
-    close(perf_fd);
     close(prog_fd);
     close(map_fd);
     free(insns);

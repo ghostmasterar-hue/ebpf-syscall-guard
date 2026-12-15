@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.6
+
+- Now watches every online CPU.
+- Events on other cores are no longer missed.
+
 ## 0.0.5
 
 - Adds user and process name filters.
