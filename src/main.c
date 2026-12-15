@@ -94,6 +94,18 @@ static void print_alert(const struct guard_event *e, const char *path)
     fflush(stdout);
 }
 
+static bool event_matches(const struct guard_event *e, unsigned int pid,
+                          long uid, const char *comm)
+{
+    if (pid && e->pid != pid)
+        return false;
+    if (uid >= 0 && e->uid != (unsigned int)uid)
+        return false;
+    if (comm && strncmp(e->comm, comm, sizeof(e->comm)))
+        return false;
+    return true;
+}
+
 static int self_test(void)
 {
     if (!guard_is_watched(SYS_EXECVE) || !guard_is_watched(SYS_PTRACE) || !guard_is_watched(SYS_CONNECT) ||
@@ -117,6 +129,13 @@ static int self_test(void)
                        sizeof(alert_path)) ||
         strcmp(alert_path, "/etc/shadow"))
         return 1;
+    struct guard_event filter_event = {.pid = 7, .uid = 1000};
+    strcpy(filter_event.comm, "curl");
+    if (!event_matches(&filter_event, 7, 1000, "curl") ||
+        event_matches(&filter_event, 8, -1, NULL) ||
+        event_matches(&filter_event, 0, 0, NULL) ||
+        event_matches(&filter_event, 0, -1, "wget"))
+        return 1;
     char ip[INET6_ADDRSTRLEN];
     unsigned char addr4[4] = {127, 0, 0, 1};
     if (!inet_ntop(AF_INET, addr4, ip, sizeof(ip)) ||
@@ -133,6 +152,8 @@ int main(int argc, char **argv)
 {
     int duration = 0;
     unsigned int only_pid = 0;
+    long only_uid = -1;
+    const char *only_comm = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--self-test"))
             return self_test();
@@ -140,8 +161,12 @@ int main(int argc, char **argv)
             duration = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--pid") && i + 1 < argc)
             only_pid = strtoul(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--uid") && i + 1 < argc)
+            only_uid = strtol(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--comm") && i + 1 < argc)
+            only_comm = argv[++i];
         else {
-            fprintf(stderr, "usage: %s [--duration SECONDS] [--pid PID]\n",
+            fprintf(stderr, "usage: %s [--duration SECONDS] [--pid PID] [--uid UID] [--comm NAME]\n",
                     argv[0]);
             return 2;
         }
@@ -263,7 +288,7 @@ int main(int argc, char **argv)
             struct guard_event e;
             /* Records never wrap: the kernel pads to the ring start. */
             memcpy(&e, rec + 8, sizeof(e));
-            if (!only_pid || e.pid == only_pid) {
+            if (event_matches(&e, only_pid, only_uid, only_comm)) {
                 char alert_path[128];
                 print_event(&e);
                 if (alert_observe(alert_states, &e, alert_path,

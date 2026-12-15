@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.5
+
+- Adds user and process name filters.
+- Use `--uid` or `--comm`.
+
 ## 0.0.4
 
 - Warns when a process opens a sensitive file, then connects.
