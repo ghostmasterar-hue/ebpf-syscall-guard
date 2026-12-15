@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2
+
+- Also watches network connects.
+- Also watches mounts and kernel module loads.
+- Also watches new eBPF programs.
+
 ## 0.0.1
 
 - First eBPF syscall guard.

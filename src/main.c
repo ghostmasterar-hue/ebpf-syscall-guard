@@ -37,6 +37,11 @@ static const char *syscall_name(long nr)
     case SYS_EXECVEAT: return "execveat";
     case SYS_PTRACE: return "ptrace";
     case SYS_OPENAT: return "openat";
+    case SYS_CONNECT: return "connect";
+    case SYS_MOUNT: return "mount";
+    case SYS_INIT_MODULE: return "init_module";
+    case SYS_FINIT_MODULE: return "finit_module";
+    case SYS_BPF: return "bpf";
     default: return "unknown";
     }
 }
@@ -71,7 +76,8 @@ static void print_event(const struct guard_event *e)
 
 static int self_test(void)
 {
-    if (!guard_is_watched(SYS_EXECVE) || !guard_is_watched(SYS_PTRACE) ||
+    if (!guard_is_watched(SYS_EXECVE) || !guard_is_watched(SYS_PTRACE) || !guard_is_watched(SYS_CONNECT) ||
+        !guard_is_watched(SYS_MOUNT) || !guard_is_watched(SYS_BPF) ||
         guard_is_watched(0))
         return 1;
     if (!guard_is_sensitive_path("/etc/shadow") ||
@@ -189,7 +195,7 @@ int main(int argc, char **argv)
     signal(SIGTERM, on_signal);
     struct timespec start;
     clock_gettime(CLOCK_MONOTONIC, &start);
-    fprintf(stderr, "watching execve, execveat, ptrace, sensitive openat\n");
+    fprintf(stderr, "watching exec, ptrace, sensitive opens, connect, mount, modules, bpf\n");
 
     while (!stop) {
         if (duration > 0) {
