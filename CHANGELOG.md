@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.4
+
+- Warns when a process opens a sensitive file, then connects.
+- The warning window is ten seconds.
+
 ## 0.0.3
 
 - Connect events now show IP and port.

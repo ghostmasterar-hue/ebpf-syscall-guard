@@ -13,6 +13,9 @@ It reports:
 
 Each event is one JSON line.
 
+If a process opens a sensitive file and connects within ten seconds,
+you also get a `sensitive_then_connect` alert.
+
 ## Build
 
 You need `clang`, `gcc`, and `python3`. You do not need libbpf.

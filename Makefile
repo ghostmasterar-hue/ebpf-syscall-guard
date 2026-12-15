@@ -10,7 +10,7 @@ src/guard.bpf.o: src/guard.bpf.c src/event.h src/policy.h
 src/guard_bpf.h: src/guard.bpf.o tools/embed_bpf.py
 	python3 tools/embed_bpf.py $< $@
 
-syscall-guard: src/main.c src/event.h src/policy.h src/guard_bpf.h
+syscall-guard: src/main.c src/alert.h src/event.h src/policy.h src/guard_bpf.h
 	$(CC) $(CFLAGS) -Isrc src/main.c -o $@
 
 test: syscall-guard
