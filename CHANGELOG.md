@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.3
+
+- Connect events now show IP and port.
+- IPv4 and IPv6 are supported.
+
 ## 0.0.2
 
 - Also watches network connects.
