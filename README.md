@@ -42,6 +42,7 @@ Stop it with Ctrl-C.
 ## Notes
 
 - This is for x86_64 Linux.
+- It watches every online CPU.
 - It only watches. It does not block anything.
 - Paths are read at syscall entry, so a path can still change later.
   Treat events as a signal, not proof.
