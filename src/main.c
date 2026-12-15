@@ -17,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "alert.h"
 #include "event.h"
 #include "policy.h"
 #include "guard_bpf.h"
@@ -82,6 +83,17 @@ static void print_event(const struct guard_event *e)
     fflush(stdout);
 }
 
+static void print_alert(const struct guard_event *e, const char *path)
+{
+    printf("{\"alert\":\"sensitive_then_connect\",\"pid\":%u,\"comm\":",
+           e->pid);
+    print_json_string(e->comm, sizeof(e->comm));
+    printf(",\"path\":");
+    print_json_string(path, 128);
+    printf("}\n");
+    fflush(stdout);
+}
+
 static int self_test(void)
 {
     if (!guard_is_watched(SYS_EXECVE) || !guard_is_watched(SYS_PTRACE) || !guard_is_watched(SYS_CONNECT) ||
@@ -92,6 +104,18 @@ static int self_test(void)
         !guard_is_sensitive_path("/root/.ssh/id_ed25519") ||
         guard_is_sensitive_path("/etc/passwd") ||
         guard_is_sensitive_path("/tmp/shadow"))
+        return 1;
+    struct alert_state states[ALERT_SLOTS] = {0};
+    struct guard_event open_event = {.ts_ns = 1000, .pid = 7,
+                                     .syscall_nr = SYS_OPENAT};
+    struct guard_event connect_event = {.ts_ns = 2000, .pid = 7,
+                                        .syscall_nr = SYS_CONNECT};
+    char alert_path[128];
+    strcpy(open_event.path, "/etc/shadow");
+    if (alert_observe(states, &open_event, alert_path, sizeof(alert_path)) ||
+        !alert_observe(states, &connect_event, alert_path,
+                       sizeof(alert_path)) ||
+        strcmp(alert_path, "/etc/shadow"))
         return 1;
     char ip[INET6_ADDRSTRLEN];
     unsigned char addr4[4] = {127, 0, 0, 1};
@@ -204,6 +228,7 @@ int main(int argc, char **argv)
     char *data = ring + page;
     unsigned long long pos = *consumer;
 
+    struct alert_state alert_states[ALERT_SLOTS] = {0};
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
     struct timespec start;
@@ -238,8 +263,13 @@ int main(int argc, char **argv)
             struct guard_event e;
             /* Records never wrap: the kernel pads to the ring start. */
             memcpy(&e, rec + 8, sizeof(e));
-            if (!only_pid || e.pid == only_pid)
+            if (!only_pid || e.pid == only_pid) {
+                char alert_path[128];
                 print_event(&e);
+                if (alert_observe(alert_states, &e, alert_path,
+                                  sizeof(alert_path)))
+                    print_alert(&e, alert_path);
+            }
         }
         pos += (len + 8 + 7) & ~7ull;
         *consumer = pos;
