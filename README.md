@@ -33,6 +33,8 @@ eBPF needs root, or `CAP_BPF` and `CAP_PERFMON`.
 sudo ./syscall-guard
 sudo ./syscall-guard --duration 10
 sudo ./syscall-guard --pid 1234
+sudo ./syscall-guard --uid 1000
+sudo ./syscall-guard --comm curl
 ```
 
 Stop it with Ctrl-C.
