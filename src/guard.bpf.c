@@ -54,7 +54,7 @@ int guard_sys_enter(struct sys_enter_ctx *ctx)
     bpf_get_current_comm(e->comm, sizeof(e->comm));
 
     const void *path = 0;
-    if (nr == SYS_EXECVE)
+    if (nr == SYS_EXECVE || nr == SYS_MOUNT)
         path = (const void *)ctx->args[0];
     else if (nr == SYS_EXECVEAT || nr == SYS_OPENAT)
         path = (const void *)ctx->args[1];
