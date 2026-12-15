@@ -1,0 +1,39 @@
+# eBPF syscall guard
+
+A small native C tool. It uses eBPF to watch risky Linux syscalls.
+
+It reports:
+
+- `execve` and `execveat`, with the program path
+- `ptrace`
+- `openat` for a few sensitive paths, like `/etc/shadow`
+
+Each event is one JSON line.
+
+## Build
+
+You need `clang`, `gcc`, and `python3`. You do not need libbpf.
+
+```sh
+make
+make test
+```
+
+## Run
+
+eBPF needs root, or `CAP_BPF` and `CAP_PERFMON`.
+
+```sh
+sudo ./syscall-guard
+sudo ./syscall-guard --duration 10
+sudo ./syscall-guard --pid 1234
+```
+
+Stop it with Ctrl-C.
+
+## Notes
+
+- This is for x86_64 Linux.
+- It only watches. It does not block anything.
+- Paths are read at syscall entry, so a path can still change later.
+  Treat events as a signal, not proof.
